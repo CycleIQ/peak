@@ -59,10 +59,6 @@ software/                the ESP-IDF project (run idf.py from here)
   dependencies.lock      pinned IDF components (LVGL, ST7701, ESP-Hosted)
 ```
 
-`software/scripts/loom_font_convert.py` and `software/scripts/socket-test.py`
-are leftovers from the removed `loom` renderer and Wi-Fi bridge. Don't build
-on them.
-
 ## Build and test
 
 ESP-IDF v6.0.1 with `IDF_COMPONENT_CHECK_NEW_VERSION=0` set (the cloud
