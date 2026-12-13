@@ -97,27 +97,24 @@ static void kt_create_packet(uint8_t *packet) {
   uint8_t speed_limit = state.snapshot.ride_mode == ESC_RIDE_MODE_NORMAL
                             ? KT_NORMAL_SPEED_LIMIT_KPH
                             : state.settings.max_speed_kph;
-  uint8_t assist = state.snapshot.walk_active
-                       ? 6
-                       : kt_clamp_gear(state.snapshot.gear,
-                                       state.snapshot.ride_mode);
+  uint8_t assist =
+      state.snapshot.walk_active
+          ? 6
+          : kt_clamp_gear(state.snapshot.gear, state.snapshot.ride_mode);
   uint8_t speed = speed_limit - 10;
 
   packet[0] = state.settings.p5;
   packet[1] = assist | (state.settings.light << 7);
   packet[2] = ((speed & 0x1f) << 3) | (state.settings.wheel_code >> 2);
   packet[3] = state.settings.p1;
-  packet[4] = (state.settings.p2 & 0x07) |
-              ((state.settings.p3 & 0x01) << 3) |
+  packet[4] = (state.settings.p2 & 0x07) | ((state.settings.p3 & 0x01) << 3) |
               ((state.settings.p4 & 0x01) << 4) | (speed & 0x20) |
               ((state.settings.wheel_code & 0x03) << 6);
   packet[5] = 0;
-  packet[6] = ((state.settings.c1 & 0x07) << 3) |
-              (state.settings.c2 & 0x07);
-  packet[7] = 0x80 | ((state.settings.c14 & 0x03) << 5) |
-              (state.settings.c5 & 0x0f);
-  packet[8] = ((state.settings.c4 & 0x07) << 5) |
-              (state.settings.c12 & 0x07);
+  packet[6] = ((state.settings.c1 & 0x07) << 3) | (state.settings.c2 & 0x07);
+  packet[7] =
+      0x80 | ((state.settings.c14 & 0x03) << 5) | (state.settings.c5 & 0x0f);
+  packet[8] = ((state.settings.c4 & 0x07) << 5) | (state.settings.c12 & 0x07);
   packet[9] = 0x14;
   packet[10] = ((state.settings.c13 & 0x07) << 2) | 0x01;
   packet[11] = 0x32;
@@ -205,8 +202,8 @@ esp_err_t esc_kt_init(void) {
     return err;
   }
   TaskHandle_t receive_task;
-  if (xTaskCreate(kt_receive_task, "esc_kt_rx", 4096, NULL, 5,
-                  &receive_task) != pdPASS) {
+  if (xTaskCreate(kt_receive_task, "esc_kt_rx", 4096, NULL, 5, &receive_task) !=
+      pdPASS) {
     return ESP_ERR_NO_MEM;
   }
   if (xTaskCreate(kt_send_task, "esc_kt_tx", 4096, NULL, 5, NULL) != pdPASS) {
@@ -224,7 +221,7 @@ esp_err_t esc_kt_init(void) {
 }
 
 esp_err_t esc_kt_set_update_callback(esc_kt_update_cb_t callback,
-                                      void *context) {
+                                     void *context) {
   if (s_initialized) {
     return ESP_ERR_INVALID_STATE;
   }
@@ -257,8 +254,8 @@ esp_err_t esc_kt_gear_up(void) {
   }
   esc_kt_snapshot_t snapshot;
   xSemaphoreTake(s_mutex, portMAX_DELAY);
-  s_state.snapshot.gear = kt_clamp_gear(s_state.snapshot.gear + 1,
-                                         s_state.snapshot.ride_mode);
+  s_state.snapshot.gear =
+      kt_clamp_gear(s_state.snapshot.gear + 1, s_state.snapshot.ride_mode);
   snapshot = s_state.snapshot;
   xSemaphoreGive(s_mutex);
   kt_notify(&snapshot);
@@ -271,8 +268,8 @@ esp_err_t esc_kt_gear_down(void) {
   }
   esc_kt_snapshot_t snapshot;
   xSemaphoreTake(s_mutex, portMAX_DELAY);
-  s_state.snapshot.gear = kt_clamp_gear(s_state.snapshot.gear - 1,
-                                         s_state.snapshot.ride_mode);
+  s_state.snapshot.gear =
+      kt_clamp_gear(s_state.snapshot.gear - 1, s_state.snapshot.ride_mode);
   snapshot = s_state.snapshot;
   xSemaphoreGive(s_mutex);
   kt_notify(&snapshot);

@@ -39,8 +39,9 @@ button_state_t *button_init(int pin) {
   return btn;
 }
 
-static volatile callback_t *event_type_to_callback(btn_event_type_t event_type,
-                                                   volatile button_state_t *btn) {
+static volatile callback_t *
+event_type_to_callback(btn_event_type_t event_type,
+                       volatile button_state_t *btn) {
   switch (event_type) {
   case BTN_EVENT_DOWN:
     return &btn->on_down;

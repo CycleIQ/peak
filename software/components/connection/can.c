@@ -220,12 +220,13 @@ esp_err_t can_send(uint32_t id, const uint8_t *data, uint8_t len,
   }
 
   slot->frame = (twai_frame_t){
-      .header = {
-          .id = id,
-          .ide = true,
-          .rtr = false,
-          .dlc = len,
-      },
+      .header =
+          {
+              .id = id,
+              .ide = true,
+              .rtr = false,
+              .dlc = len,
+          },
       .buffer = slot->buffer,
       .buffer_len = len,
   };

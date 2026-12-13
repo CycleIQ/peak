@@ -45,7 +45,7 @@ typedef void (*esc_kt_update_cb_t)(const esc_kt_snapshot_t *snapshot,
                                    void *context);
 
 esp_err_t esc_kt_set_update_callback(esc_kt_update_cb_t callback,
-                                      void *context);
+                                     void *context);
 esp_err_t esc_kt_init(void);
 esp_err_t esc_kt_set_settings(const esc_kt_settings_t *settings);
 esp_err_t esc_kt_gear_up(void);

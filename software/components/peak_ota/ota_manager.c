@@ -47,8 +47,7 @@ static status_notification_t make_notification_locked(void) {
 static void publish_notification(const status_notification_t *notification) {
   ESP_LOGI(TAG, "state=%s bytes=%" PRIu32 "/%" PRIu32 " error=%s",
            peak_ota_state_to_string(notification->status.state),
-           notification->status.bytes_written,
-           notification->status.total_size,
+           notification->status.bytes_written, notification->status.total_size,
            esp_err_to_name(notification->status.last_error));
 
   if (notification->callback != NULL) {
@@ -76,8 +75,7 @@ static void abort_ota_handle_locked(void) {
 
   esp_err_t abort_err = esp_ota_abort(s_ota_handle);
   if (abort_err != ESP_OK) {
-    ESP_LOGW(TAG, "Failed to abort OTA handle: %s",
-             esp_err_to_name(abort_err));
+    ESP_LOGW(TAG, "Failed to abort OTA handle: %s", esp_err_to_name(abort_err));
   }
   s_ota_active = false;
   s_ota_handle = 0;
@@ -89,8 +87,7 @@ static status_notification_t fail_session_locked(esp_err_t error) {
   if (s_hash_active) {
     psa_status_t hash_status = psa_hash_abort(&s_hash_operation);
     if (hash_status != PSA_SUCCESS) {
-      ESP_LOGW(TAG, "Failed to abort SHA-256 operation: %d",
-               (int)hash_status);
+      ESP_LOGW(TAG, "Failed to abort SHA-256 operation: %d", (int)hash_status);
     }
   }
   s_hash_operation = (psa_hash_operation_t)PSA_HASH_OPERATION_INIT;
@@ -180,8 +177,7 @@ esp_err_t peak_ota_begin(uint32_t image_size,
     return ESP_ERR_INVALID_SIZE;
   }
 
-  psa_status_t hash_status =
-      psa_hash_setup(&s_hash_operation, PSA_ALG_SHA_256);
+  psa_status_t hash_status = psa_hash_setup(&s_hash_operation, PSA_ALG_SHA_256);
   if (hash_status != PSA_SUCCESS) {
     ESP_LOGE(TAG, "Failed to initialize SHA-256 operation: %d",
              (int)hash_status);
@@ -217,9 +213,8 @@ esp_err_t peak_ota_write(uint32_t offset, const uint8_t *data, size_t len) {
   }
 
   xSemaphoreTake(s_mutex, portMAX_DELAY);
-  if (!s_ota_active ||
-      (s_status.state != PEAK_OTA_STATE_READY &&
-       s_status.state != PEAK_OTA_STATE_RECEIVING)) {
+  if (!s_ota_active || (s_status.state != PEAK_OTA_STATE_READY &&
+                        s_status.state != PEAK_OTA_STATE_RECEIVING)) {
     xSemaphoreGive(s_mutex);
     return ESP_ERR_INVALID_STATE;
   }
@@ -261,8 +256,7 @@ esp_err_t peak_ota_write(uint32_t offset, const uint8_t *data, size_t len) {
   s_status.bytes_written += (uint32_t)len;
   s_status.last_error = ESP_OK;
   uint32_t previous_percent =
-      (uint32_t)(((uint64_t)s_last_notified_bytes * 100) /
-                 s_status.total_size);
+      (uint32_t)(((uint64_t)s_last_notified_bytes * 100) / s_status.total_size);
   uint32_t current_percent =
       (uint32_t)(((uint64_t)s_status.bytes_written * 100) /
                  s_status.total_size);
@@ -287,9 +281,8 @@ esp_err_t peak_ota_finish(void) {
   }
 
   xSemaphoreTake(s_mutex, portMAX_DELAY);
-  if (!s_ota_active ||
-      (s_status.state != PEAK_OTA_STATE_READY &&
-       s_status.state != PEAK_OTA_STATE_RECEIVING)) {
+  if (!s_ota_active || (s_status.state != PEAK_OTA_STATE_READY &&
+                        s_status.state != PEAK_OTA_STATE_RECEIVING)) {
     xSemaphoreGive(s_mutex);
     return ESP_ERR_INVALID_STATE;
   }
@@ -314,16 +307,14 @@ esp_err_t peak_ota_finish(void) {
     return ESP_ERR_INVALID_STATE;
   }
 
-  psa_status_t hash_status =
-      psa_hash_verify(&s_hash_operation, s_expected_sha256,
-                      sizeof(s_expected_sha256));
+  psa_status_t hash_status = psa_hash_verify(
+      &s_hash_operation, s_expected_sha256, sizeof(s_expected_sha256));
   if (hash_status != PSA_SUCCESS) {
     esp_err_t hash_err = hash_status == PSA_ERROR_INVALID_SIGNATURE
                              ? ESP_ERR_INVALID_CRC
                              : ESP_FAIL;
     if (hash_err != ESP_ERR_INVALID_CRC) {
-      ESP_LOGE(TAG, "Failed to verify SHA-256 operation: %d",
-               (int)hash_status);
+      ESP_LOGE(TAG, "Failed to verify SHA-256 operation: %d", (int)hash_status);
     }
     status_notification_t failed = fail_session_locked(hash_err);
     xSemaphoreGive(s_mutex);
@@ -368,10 +359,9 @@ esp_err_t peak_ota_abort(void) {
 
   xSemaphoreTake(s_mutex, portMAX_DELAY);
   bool is_preparing = s_status.state == PEAK_OTA_STATE_PREPARING;
-  bool is_active_state =
-      s_status.state == PEAK_OTA_STATE_READY ||
-      s_status.state == PEAK_OTA_STATE_RECEIVING ||
-      s_status.state == PEAK_OTA_STATE_VERIFYING;
+  bool is_active_state = s_status.state == PEAK_OTA_STATE_READY ||
+                         s_status.state == PEAK_OTA_STATE_RECEIVING ||
+                         s_status.state == PEAK_OTA_STATE_VERIFYING;
   if (!is_preparing && !is_active_state) {
     xSemaphoreGive(s_mutex);
     return ESP_ERR_INVALID_STATE;
@@ -391,8 +381,7 @@ esp_err_t peak_ota_abort(void) {
   if (s_hash_active) {
     psa_status_t hash_status = psa_hash_abort(&s_hash_operation);
     if (hash_status != PSA_SUCCESS && abort_err == ESP_OK) {
-      ESP_LOGE(TAG, "Failed to abort SHA-256 operation: %d",
-               (int)hash_status);
+      ESP_LOGE(TAG, "Failed to abort SHA-256 operation: %d", (int)hash_status);
       abort_err = ESP_FAIL;
     }
   }

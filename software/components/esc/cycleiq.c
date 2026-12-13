@@ -2,8 +2,8 @@
 
 #include "connection/can.h"
 #include "cycleiq_protocol.h"
-#include "esp_log.h"
 #include "esc/internal.h"
+#include "esp_log.h"
 
 static const char *TAG = "esc_cycleiq";
 static bool s_initialized;
@@ -57,7 +57,7 @@ static void handle_frame(uint32_t id, const uint8_t *data, uint8_t len,
   }
   case CYCLEIQ_TELEMETRY_THERMALS:
     if (!cycleiq_read_thermals(&frame, &update.motor_temp_c,
-                                &update.controller_temp_c)) {
+                               &update.controller_temp_c)) {
       return;
     }
     update.valid_fields = ESC_STATE_MOTOR_TEMP | ESC_STATE_CONTROLLER_TEMP;
@@ -88,8 +88,8 @@ esp_err_t esc_cycleiq_init(void) {
     return ret;
   }
 
-  ret = can_register_cb(CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_DISPLAY_CAN_ID, 0),
-                        0xFF00, handle_frame, NULL);
+  ret = can_register_cb(CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_DISPLAY_CAN_ID, 0), 0xFF00,
+                        handle_frame, NULL);
   if (ret != ESP_OK) {
     return ret;
   }
@@ -104,9 +104,7 @@ esp_err_t esc_cycleiq_init(void) {
 
 esp_err_t esc_cycleiq_gear_up(void) { return send_empty(cycleiq_gear_up); }
 
-esp_err_t esc_cycleiq_gear_down(void) {
-  return send_empty(cycleiq_gear_down);
-}
+esp_err_t esc_cycleiq_gear_down(void) { return send_empty(cycleiq_gear_down); }
 
 esp_err_t esc_cycleiq_set_support_mode(esc_support_mode_t mode) {
   if (mode > ESC_SUPPORT_MODE_TORQUE) {
@@ -114,9 +112,8 @@ esp_err_t esc_cycleiq_set_support_mode(esc_support_mode_t mode) {
   }
 
   cycleiq_frame_t frame;
-  return send_frame(cycleiq_set_support_mode(
-                        &frame, (cycleiq_support_mode_t)mode),
-                    &frame);
+  return send_frame(
+      cycleiq_set_support_mode(&frame, (cycleiq_support_mode_t)mode), &frame);
 }
 
 esp_err_t esc_cycleiq_set_ride_mode(esc_ride_mode_t mode) {

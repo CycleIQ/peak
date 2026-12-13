@@ -28,13 +28,13 @@ static uint32_t percent_to_duty(uint8_t percent) {
 
 static uint32_t gamma_correct(uint32_t duty) {
   return (uint32_t)(powf((float)duty / BACKLIGHT_MAX_DUTY, 2.2f) *
-                    BACKLIGHT_MAX_DUTY +
+                        BACKLIGHT_MAX_DUTY +
                     0.5f);
 }
 
 static uint32_t gamma_uncorrect(uint32_t duty) {
   return (uint32_t)(powf((float)duty / BACKLIGHT_MAX_DUTY, 1.0f / 2.2f) *
-                    BACKLIGHT_MAX_DUTY +
+                        BACKLIGHT_MAX_DUTY +
                     0.5f);
 }
 
@@ -50,8 +50,8 @@ static uint8_t lux_to_percent(float lux) {
 
 static esp_err_t fade_to(uint8_t percent) {
   uint32_t target = percent_to_duty(percent);
-  ESP_RETURN_ON_ERROR(ledc_fade_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0),
-                      TAG, "Failed to stop active fade");
+  ESP_RETURN_ON_ERROR(ledc_fade_stop(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0), TAG,
+                      "Failed to stop active fade");
 
   uint32_t duty = ledc_get_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
   ESP_RETURN_ON_FALSE(duty != LEDC_ERR_DUTY, ESP_FAIL, TAG,
@@ -63,12 +63,12 @@ static esp_err_t fade_to(uint8_t percent) {
 
   ledc_fade_param_config_t params[SOC_LEDC_GAMMA_CURVE_FADE_RANGE_MAX] = {};
   uint32_t range_count;
-  ESP_RETURN_ON_ERROR(
-      ledc_fill_multi_fade_param_list(
-          LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, start, target, 12,
-          BACKLIGHT_FADE_MS, gamma_correct,
-          SOC_LEDC_GAMMA_CURVE_FADE_RANGE_MAX, params, &range_count),
-      TAG, "Failed to configure gamma fade");
+  ESP_RETURN_ON_ERROR(ledc_fill_multi_fade_param_list(
+                          LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, start, target,
+                          12, BACKLIGHT_FADE_MS, gamma_correct,
+                          SOC_LEDC_GAMMA_CURVE_FADE_RANGE_MAX, params,
+                          &range_count),
+                      TAG, "Failed to configure gamma fade");
   return ledc_set_multi_fade_and_start(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0,
                                        gamma_correct(start), params,
                                        range_count, LEDC_FADE_NO_WAIT);

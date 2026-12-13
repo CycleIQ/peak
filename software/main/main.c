@@ -94,8 +94,7 @@ static void handle_support_mode_toggle(void) {
     next_mode = ESC_SUPPORT_MODE_PAS;
     break;
   default:
-    ESP_LOGW(TAG, "cannot switch unknown support mode: %d",
-             state.support_mode);
+    ESP_LOGW(TAG, "cannot switch unknown support mode: %d", state.support_mode);
     return;
   }
 
