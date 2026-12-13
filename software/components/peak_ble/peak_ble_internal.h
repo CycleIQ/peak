@@ -1,7 +1,9 @@
 #ifndef PEAK_BLE_INTERNAL_H
 #define PEAK_BLE_INTERNAL_H
 
+#include "host/ble_gap.h"
 #include "host/ble_gatt.h"
+#include "peak_ble/peak_ble.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -64,5 +66,15 @@ const ble_uuid128_t *peak_ble_ota_service_uuid(void);
 
 bool peak_ble_enqueue_work(uint16_t conn_handle, peak_ble_work_item_t *item);
 void peak_ble_copy_wire_status(uint8_t status[PEAK_BLE_STATUS_LEN]);
+
+/*
+ * Pairing and bonding (peak_ble_security.c). Configure after nimble_port_init()
+ * and before the host task starts; the rest runs on the host task.
+ */
+void peak_ble_security_configure(const peak_ble_config_t *config);
+/** Encrypted, authenticated (MITM), bonded, 128-bit key. */
+bool peak_ble_security_link_trusted(uint16_t conn_handle);
+/** Handles pairing GAP events; the return value is for REPEAT_PAIRING. */
+int peak_ble_security_gap_event(struct ble_gap_event *event);
 
 #endif

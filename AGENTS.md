@@ -51,7 +51,8 @@ software/                the ESP-IDF project (run idf.py from here)
   scripts/ble-ota/       host BLE OTA uploader and its unit tests
   test/host/             host unit tests (C++20, doctest), no ESP-IDF
   docs/                  BLE architecture, C6 co-processor, repo ADRs
-                         (docs/adr/); see docs/README.md
+                         (docs/adr/), spike findings (docs/spikes/);
+                         see docs/README.md
   prototypes/            HTML UI sketches, not firmware
   esp-hosted-mcu/        git submodule, unused by the build; being removed
                          (CycleIQ/peak#24)

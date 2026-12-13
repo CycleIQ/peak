@@ -39,4 +39,14 @@ esp_err_t display_update(const display_state_t *state);
 esp_err_t display_blink_backlight(void);
 esp_err_t display_sleep(void);
 
+/** Passed to display_show_passkey() to hide the passkey. */
+#define DISPLAY_PASSKEY_NONE UINT32_MAX
+
+/**
+ * Show a BLE pairing passkey (0..999999) full screen over everything else, or
+ * hide it with DISPLAY_PASSKEY_NONE. Non-blocking; safe from any task.
+ * Placeholder for the pairing spike (CycleIQ/peak#19), not a UI design.
+ */
+esp_err_t display_show_passkey(uint32_t passkey);
+
 #endif
