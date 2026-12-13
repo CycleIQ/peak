@@ -40,6 +40,10 @@ version="$(awk '
   die "could not read the espressif/esp_hosted version from ${lock_file}"
 
 echo "build-c6: espressif/esp_hosted ${version} (from software/dependencies.lock)"
+# In GitHub Actions, expose the version to later steps (artifact name).
+if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+  echo "esp_hosted_version=${version}" >>"${GITHUB_OUTPUT}"
+fi
 
 rm -rf "${work_dir}"
 mkdir -p "${work_dir}"

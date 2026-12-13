@@ -1,9 +1,10 @@
 name: CI
 
-# Firmware build for the ESP32-P4, host unit tests, BLE OTA tool tests and the
+# Firmware build for the ESP32-P4 and the ESP32-C6 co-processor image, host
+# unit tests, BLE OTA tool tests and the
 # formatting check for the Peak display. Tags `v*` also publish a release with
 # `peak.bin`, so the BLE OTA tool can flash it directly.
-# See CycleIQ/peak#15 and CycleIQ/peak#18 (host tests).
+# See CycleIQ/peak#15, CycleIQ/peak#18 (host tests) and CycleIQ/peak#25 (C6).
 
 on:
   pull_request:
@@ -78,6 +79,52 @@ jobs:
             software/build/ota_data_initial.bin
             software/build/flasher_args.json
             software/build/flash_args
+
+  build-c6:
+    name: Build C6 co-processor (esp32c6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Must match the P4 build's ESP-IDF (docs/c6-coprocessor.md, "The rule").
+    container: espressif/idf:v6.0.1
+    defaults:
+      run:
+        shell: bash
+    env:
+      IDF_COMPONENT_CHECK_NEW_VERSION: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        # The script reads the esp_hosted version from
+        # software/dependencies.lock and fails if the image doesn't build or
+        # doesn't match that version.
+        id: build
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          software/coprocessor/build-c6.sh
+      - name: Collect image
+        run: |
+          mkdir -p c6-image
+          cd build-c6/cp/build
+          app_bin="$(python3 -c 'import json; print(json.load(open("project_description.json"))["app_bin"])')"
+          cp "$app_bin" bootloader/bootloader.bin \
+            partition_table/partition-table.bin ota_data_initial.bin \
+            flash_args "$GITHUB_WORKSPACE/c6-image/"
+          ls -l "$GITHUB_WORKSPACE/c6-image"
+          {
+            echo "### C6 co-processor image"
+            echo
+            echo "ESP-Hosted ${{ steps.build.outputs.esp_hosted_version }}, esp32c6"
+            echo
+            echo '```'
+            (cd "$GITHUB_WORKSPACE/c6-image" && ls -l)
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: c6-coprocessor-esp_hosted-${{ steps.build.outputs.esp_hosted_version }}
+          if-no-files-found: error
+          path: c6-image/
 
   host-tests:
     name: Host tests (${{ matrix.compiler.cc }})

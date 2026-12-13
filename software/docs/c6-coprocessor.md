@@ -51,6 +51,10 @@ The script:
 4. checks that the built version and Peak's overrides are what it expected,
    and prints the image path.
 
+CI runs the same script on every PR (job `Build C6 co-processor (esp32c6)` in
+`.github/workflows/ci.yml`) and uploads the image as the artifact
+`c6-coprocessor-esp_hosted-<version>`.
+
 Output: `build-c6/cp/build/eh_cp_bt_hosted_hci_mcu.bin` plus the bootloader,
 partition table and `ota_data_initial.bin`; `build/flash_args` lists all four
 with their offsets.
@@ -180,7 +184,6 @@ Peak's own C6 settings go in the small committed overlay
 
 ## Follow-ups
 
-- CycleIQ/peak#25: build the C6 image in CI.
 - CycleIQ/peak#26: ship the C6 image with each display release, and update it
   from the P4 over SDIO when its version differs (bike stopped).
 - CycleIQ/peak#27: reset the C6 through `C6_WKUP` (problem 1).
