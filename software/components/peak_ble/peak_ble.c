@@ -860,9 +860,8 @@ static esp_err_t hosted_bt_start(void) {
 
   err = esp_hosted_bt_controller_init();
   if (err == ESP_ERR_INVALID_STATE) {
-    // Either a prior P4 boot left it running, or the C6 image initialized it
-    // at boot (ESP-Hosted 3.x co-processor BT auto-init).
-    ESP_LOGW(TAG, "Hosted BT controller already initialized; resetting it");
+    ESP_LOGW(TAG, "Hosted BT controller was left active by a prior P4 boot; "
+                  "resetting it");
     err = recover_hosted_bt_controller();
     if (err == ESP_OK) {
       err = esp_hosted_bt_controller_init();
