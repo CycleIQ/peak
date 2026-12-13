@@ -69,18 +69,17 @@ required kconfig option after retry").
 ```sh
 git submodule update --init software/components/cycleiq_protocol
 . "$IDF_PATH/export.sh"          # /opt/esp-idf/export.sh in the cloud
+software/coprocessor/build-c6.sh # C6 image; peak.bin embeds it
 cd software
 idf.py set-target esp32p4        # once per fresh checkout
 idf.py build                     # -> build/peak.bin
 ```
 
-The ESP32-C6 co-processor image (ESP-Hosted, Bluetooth only) is built
-separately, from the repo root, at the `esp_hosted` version in
-`software/dependencies.lock`:
-
-```sh
-software/coprocessor/build-c6.sh  # -> build-c6/cp/build/*.bin
-```
+The ESP32-C6 co-processor image (ESP-Hosted, Bluetooth only) is built by
+`software/coprocessor/build-c6.sh` (from the repo root) at the `esp_hosted`
+version in `software/dependencies.lock`, into `build-c6/image/`. The P4 build
+embeds it and stops if it is missing or for another version; at boot the P4
+updates the C6 from it when they differ.
 
 Host unit tests, BLE OTA tool tests and the format check (all run in CI),
 each from the repo root:
