@@ -1,4 +1,5 @@
 #include "esc/esc.h"
+#include "esc/internal.h"
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/portmacro.h"
