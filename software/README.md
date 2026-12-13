@@ -3,6 +3,33 @@
 
 # PEAK firmware
 
+## Toolchain setup
+
+The firmware targets ESP-IDF **v6.0.1**. Install it with the
+[ESP-IDF Installation Manager](https://docs.espressif.com/projects/esp-idf/en/v6.0.1/esp32p4/get-started/index.html)
+or a plain `git clone` of `esp-idf` at tag `v6.0.1`, then activate it in each
+new shell:
+
+```bash
+# EIM install
+source ~/.espressif/tools/activate_idf_v6.0.1.sh
+# or a manual install
+. "$IDF_PATH/export.sh"
+```
+
+Clone with submodules and build from this directory:
+
+```bash
+git clone --recurse-submodules https://github.com/CycleIQ/peak.git
+cd peak/software
+idf.py set-target esp32p4
+idf.py build
+```
+
+`sdkconfig` is generated from the committed `sdkconfig.defaults` and is not
+tracked. After changing options in `idf.py menuconfig`, run
+`idf.py save-defconfig` and commit the updated `sdkconfig.defaults`.
+
 ## Direct BLE OTA update
 
 Install the PC-side OTA helper dependencies once from the repository root:
