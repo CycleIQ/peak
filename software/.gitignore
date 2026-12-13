@@ -1,5 +1,7 @@
+.DS_Store
 build/
 .cache/
-sdkconfig.*
+sdkconfig
+sdkconfig.old
 managed_components/
 esp-hosted-mcu/
