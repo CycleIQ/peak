@@ -2,6 +2,7 @@
 #include "peak_ble_internal.h"
 
 #include "esp_hosted.h"
+#include "esp_hosted_bt_host_stack.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_system.h"
@@ -107,6 +108,7 @@ static StaticTask_t s_tx_task_control;
 static StackType_t s_tx_task_stack[PEAK_BLE_TX_STACK_SIZE];
 static TaskHandle_t s_tx_task;
 
+static bool s_hosted_bt_bound;
 static bool s_hosted_bt_enabled;
 static bool s_hosted_bt_initialized;
 static bool s_hosted_initialized;
@@ -907,6 +909,19 @@ static esp_err_t hosted_bt_start(void) {
     goto fail;
   }
   s_hosted_bt_enabled = true;
+
+  // ESP-Hosted 3.x: bind NimBLE to the hosted HCI pipe. The controller is
+  // already up (above, with the stale-controller recovery), so setup only
+  // binds the stack.
+  esp_hosted_bt_host_stack_cfg_t bt_cfg =
+      ESP_HOSTED_BT_HOST_STACK_CONFIG_DEFAULT();
+  bt_cfg.bring_up_controller = false;
+  err = esp_hosted_bt_host_stack_setup(&bt_cfg);
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "Hosted BT HCI bind failed: %s", esp_err_to_name(err));
+    goto fail;
+  }
+  s_hosted_bt_bound = true;
   return ESP_OK;
 
 fail:
@@ -915,6 +930,18 @@ fail:
 }
 
 static void hosted_bt_stop(void) {
+  if (s_hosted_bt_bound) {
+    // Unbinds NimBLE from the HCI pipe, then disables and deinitializes the
+    // controller.
+    esp_err_t err = esp_hosted_bt_host_stack_teardown();
+    if (err != ESP_OK) {
+      ESP_LOGW(TAG, "Hosted BT teardown failed: %s", esp_err_to_name(err));
+    }
+    s_hosted_bt_bound = false;
+    s_hosted_bt_enabled = false;
+    s_hosted_bt_initialized = false;
+  }
+
   if (s_hosted_bt_enabled) {
     esp_err_t err = esp_hosted_bt_controller_disable();
     if (err != ESP_OK) {
