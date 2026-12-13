@@ -163,20 +163,46 @@ from the registry release, as above. Why:
 Peak's own C6 settings go in the small committed overlay
 `software/coprocessor/sdkconfig.defaults`, not in a fork of the example.
 
+## Resetting the C6
+
+Rev A has no P4 line to the C6's EN. The one P4–C6 line besides SDIO is
+`C6_WKUP`: **P4 GPIO5 ↔ C6 GPIO2** (from the rev A PCB nets). Peak uses it as
+ESP-Hosted's reset line (CycleIQ/peak#27):
+
+- P4, `software/sdkconfig.defaults`: `CONFIG_ESP_HOSTED_HOST_RESET_GPIO=5`,
+  with the default strategy "reset on every host boot"
+  (`CONFIG_ESP_HOSTED_HOST_CP_RESET_STRATEGY_ALWAYS`). The host drives the
+  pin push-pull, parked HIGH, and pulses it LOW for about 10 ms.
+  `CONFIG_ESP_HOSTED_P4_DEV_BOARD_NONE=y` must stay next to it: without it
+  the board choice briefly defaults to the P4 Function EV Board while the
+  defaults load, which locks the reset pin's range to 54 and silently drops
+  the `5`.
+- C6, `software/coprocessor/sdkconfig.defaults`:
+  `CONFIG_EH_TRANSPORT_CP_SDIO_GPIO_RESET=2`. The C6 configures GPIO2 as an
+  input with pull-up and calls `esp_restart()` on the rising edge after a LOW
+  of at least 2 ms (`coprocessor/eh_cp_core/src/eh_cp_core.c`,
+  `gpio_resetpin_isr_handler`). GPIO2 isn't a C6 strapping pin, and nothing
+  else in the P4 firmware uses GPIO5.
+
+Limits:
+
+- It is a **software** restart. It can't recover a C6 whose interrupts are
+  dead or that sits in its ROM bootloader; only EN (J5 pin 2) can. The next
+  PCB revision should route a P4 GPIO to the C6's EN (CHIP_PU).
+- While the P4 is in deep sleep GPIO5 isn't driven, so the C6's pull-up holds
+  the line HIGH; the next P4 boot pulses it and restarts the C6.
+- `recover_hosted_bt_controller()` in `components/peak_ble/peak_ble.c` stays
+  as the fallback for when that restart doesn't happen (an old C6 image
+  without the reset pin, or a C6 that missed the pulse). With the reset
+  working, its "left active by a prior P4 boot" warning shouldn't appear.
+
 ## Open problems found
 
-1. **The host's slave reset pin is unconnected.** The P4 build uses
-   `CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE=54` with
-   `CONFIG_ESP_HOSTED_SLAVE_RESET_ON_EVERY_HOST_BOOTUP=y` (component defaults).
-   On rev A, P4 GPIO54 (pad 98) is not connected, and the C6's EN goes only to
-   J5. So every P4 boot waits on a reset that never happens, and the C6 keeps
-   its state across P4 restarts. `recover_hosted_bt_controller()` in
-   `components/peak_ble/peak_ble.c` exists to work around exactly that. The
-   one P4–C6 line besides SDIO is `C6_WKUP`: P4 GPIO5 ↔ C6 GPIO2. ESP-Hosted
-   can use a GPIO for the slave to reset itself: host
-   `CONFIG_ESP_HOSTED_SDIO_GPIO_RESET_SLAVE=5`, C6
-   `CONFIG_ESP_SDIO_GPIO_RESET=2`. (The `5` in the edited local C6 config is
-   the P4's pin number; on the C6 side it's GPIO2.) Needs a HW test.
+1. **The host's default reset pin is unconnected.** ESP-Hosted's P4 default
+   is reset GPIO54, pulsed on every host boot. On rev A, P4 GPIO54 (pad 98) is
+   not connected and the C6's EN goes only to J5, so the P4 never reset the
+   C6 and the C6 kept its state across P4 restarts. Fixed in
+   CycleIQ/peak#27, see "Resetting the C6" below.
 2. **The host version wasn't pinned in the manifest** (`'*'`). Fixed in
    CycleIQ/peak#24: pinned to `==3.1.0`.
 3. **The C6 image included Wi-Fi.** Fixed in CycleIQ/peak#24: the 3.x image
@@ -186,4 +212,3 @@ Peak's own C6 settings go in the small committed overlay
 
 - CycleIQ/peak#26: ship the C6 image with each display release, and update it
   from the P4 over SDIO when its version differs (bike stopped).
-- CycleIQ/peak#27: reset the C6 through `C6_WKUP` (problem 1).

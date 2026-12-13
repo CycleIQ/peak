@@ -12,3 +12,9 @@
 # SDIO send cap, which v6.0.1 doesn't have, and the build refuses to run on
 # it. Stream is the mode the 2.12.8 image used; the 3.x host adapts to it.
 CONFIG_EH_TRANSPORT_CP_SDIO_MODE_STREAM=y
+
+# Reset line: C6 GPIO2 is wired to P4 GPIO5 (net C6_WKUP on rev A); the C6's
+# EN isn't reachable from the P4. The P4 pulses it LOW on every boot
+# (CONFIG_ESP_HOSTED_HOST_RESET_GPIO=5 in software/sdkconfig.defaults) and the
+# C6 restarts itself. See "Resetting the C6" in docs/c6-coprocessor.md.
+CONFIG_EH_TRANSPORT_CP_SDIO_GPIO_RESET=2
