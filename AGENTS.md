@@ -38,7 +38,8 @@ software/                the ESP-IDF project (run idf.py from here)
     display/             LCD panel, backlight, LVGL port and the ride screen
                          (ui/home.c); only the display task touches LVGL
     esc/                 controller abstraction (esc.h) with cycleiq.c (CAN)
-                         and kt.c (UART); pick one in menuconfig "Peak ESC"
+                         and kt.c (UART, framing in kt_frame.c); pick one
+                         in menuconfig "Peak ESC"
     cycleiq_protocol/    git submodule: CycleIQ/cycleiq-protocol (CAN frames)
     connection/          CAN driver and receive dispatcher
     io/                  buttons, battery/VIN, LTR-329 light, TMP117 temp
@@ -48,7 +49,9 @@ software/                the ESP-IDF project (run idf.py from here)
     vesc/                VESC packet framing and the BLE bridge
     error/               shared error header
   scripts/ble-ota/       host BLE OTA uploader and its unit tests
-  docs/                  BLE architecture, C6 co-processor; see docs/README.md
+  test/host/             host unit tests (C++20, doctest), no ESP-IDF
+  docs/                  BLE architecture, C6 co-processor, repo ADRs
+                         (docs/adr/); see docs/README.md
   prototypes/            HTML UI sketches, not firmware
   esp-hosted-mcu/        git submodule, unused by the build; being removed
                          (CycleIQ/peak#24)
@@ -74,10 +77,13 @@ idf.py set-target esp32p4        # once per fresh checkout
 idf.py build                     # -> build/peak.bin
 ```
 
-BLE OTA tool tests and the format check (both run in CI), each from the repo
-root:
+Host unit tests, BLE OTA tool tests and the format check (all run in CI),
+each from the repo root:
 
 ```sh
+cmake -S software/test/host -B build-host
+cmake --build build-host
+ctest --test-dir build-host --output-on-failure
 cd software/scripts/ble-ota && python3 -m unittest -v
 cd software && git ls-files '*.c' '*.h' '*.cpp' '*.hpp' \
   | xargs clang-format --dry-run --Werror
@@ -87,12 +93,10 @@ Use `clang-format` 21.1.8 (`pip install clang-format==21.1.8`), the version CI
 pins. Files in `software/.clang-format-ignore` are upstream VESC code; leave
 them unformatted.
 
-<!-- TODO(CycleIQ/peak#18): add the host unit-test command once the scaffold
-lands. -->
-
-There are no host tests for firmware code yet (CycleIQ/peak#18). Anything that
-needs the board (`idf.py flash monitor`, BLE, CAN, the screen) is a HW test for
-Dawid; agents can't flash.
+Host tests cover only pure code (no FreeRTOS or ESP-IDF headers); how to add
+one is in [`software/test/host/README.md`](software/test/host/README.md).
+Anything that needs the board (`idf.py flash monitor`, BLE, CAN, the
+screen) is a HW test for Dawid; agents can't flash.
 
 To change configuration: `idf.py menuconfig`, then `idf.py save-defconfig`,
 and commit `sdkconfig.defaults`. Before committing, compare the new defaults
@@ -158,7 +162,7 @@ The full version is in CONTRIBUTING.md; in short:
 - The PR follows the org workflow: conventional-commit title, `Fixes` (or
   `Refs` plus `needs-hw-test` when the issue has a HW test), a Verify section
   with real output, a HW test section.
-- `idf.py build` passes, and its output (or the green CI run) is in the PR.
-  CI must be green: build, BLE OTA tool tests, format, PR title.
+- `idf.py build` and the host tests pass, and their output (or the green CI run) is in the PR.
+  CI must be green: build, host tests, BLE OTA tool tests, format, PR title.
 - `README.md`, the docs and this file are still accurate. Update this file in
   any PR that changes layout, commands or rules.

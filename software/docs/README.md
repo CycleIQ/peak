@@ -6,6 +6,13 @@
 | --- | --- |
 | [ble-architecture.md](ble-architecture.md) | BLE ownership on the P4, the VESC Tool NUS bridge, the PEAK OTA v1 GATT protocol, the security and rollback plan, and the hardware test matrix |
 | [c6-coprocessor.md](c6-coprocessor.md) | How the ESP32-C6 ESP-Hosted image is built, flashed and kept in step with the P4 |
+| [../test/host/README.md](../test/host/README.md) | Host unit tests: how to run them and add one |
+
+### Decisions for this repo
+
+| ADR | Decision |
+| --- | --- |
+| [0001](adr/0001-doctest-for-host-tests.md) | doctest for the host unit tests |
 
 ## Org-wide decisions
 
