@@ -191,12 +191,13 @@ both the image and `BEGIN` packet. Before production release:
   BLE/NUS remains available in normal mode, while OTA `BEGIN` is rejected.
 - Reject OTA while the vehicle is moving, input power is unsuitable, or another
   update/session owns the flash writer.
-- The current release deliberately has no BLE pairing, bonding, encryption, or
-  privacy address rotation: all GATT access is unauthenticated, and the OTA
-  maintenance gate is not an authentication boundary. Do not enable individual
-  SMP menuconfig options until a complete pairing, key-storage, and GATT
-  authorization design is implemented and tested. Consider bonded/encrypted BLE
-  as defense in depth, but do not use it as a substitute for signed firmware.
+- NUS and OTA require an encrypted, authenticated (MITM, LE Secure
+  Connections) link from a bonded device. Pairing uses a passkey shown on the
+  display and is open only for 120 s after a configuration-mode boot; bonds
+  are stored in NVS. This is the peak#19 spike prototype, still waiting for
+  its on-device test matrix; see [spikes/ble-pairing.md](spikes/ble-pairing.md).
+  Peak itself still uses its public address (no own-address privacy). Bonded
+  BLE is defense in depth, not a substitute for signed firmware.
 - Plan Secure Boot, flash encryption, and anti-rollback eFuse provisioning as a
   separate manufacturing/security rollout.
 

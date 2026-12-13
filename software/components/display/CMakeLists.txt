@@ -5,6 +5,7 @@ idf_component_register(
         "port/display_port.c"
         "port/st7701_commands.c"
         "ui/home.c"
+        "ui/passkey.c"
     INCLUDE_DIRS
         "include"
     PRIV_REQUIRES
