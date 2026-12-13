@@ -70,6 +70,8 @@ typedef struct {
   bool ota_active;
   bool nus_subscribed;
   bool ota_status_subscribed;
+  /* Encrypted, authenticated and bonded (peak_ble_security_link_trusted). */
+  bool link_trusted;
   uint16_t conn_handle;
   uint16_t mtu;
   uint32_t conn_generation;
@@ -159,6 +161,7 @@ bool peak_ble_enqueue_work(uint16_t conn_handle, peak_ble_work_item_t *item) {
   bool valid;
   taskENTER_CRITICAL(&s_state_lock);
   valid = s_state.running && s_state.conn_handle == conn_handle &&
+          s_state.link_trusted &&
           !(item->type == PEAK_BLE_WORK_VESC_RX && s_state.ota_active);
   if (valid) {
     item->conn_handle = conn_handle;
@@ -211,7 +214,7 @@ static void queue_current_status(void) {
 
   taskENTER_CRITICAL(&s_state_lock);
   if (!s_state.running || s_state.conn_handle == BLE_HS_CONN_HANDLE_NONE ||
-      !s_state.ota_status_subscribed) {
+      !s_state.link_trusted || !s_state.ota_status_subscribed) {
     taskEXIT_CRITICAL(&s_state_lock);
     return;
   }
@@ -499,7 +502,8 @@ static void worker_task(void *arg) {
 static bool tx_item_is_current(const peak_ble_tx_item_t *item) {
   bool subscribed = false;
   taskENTER_CRITICAL(&s_state_lock);
-  if (s_state.running && s_state.conn_handle == item->conn_handle &&
+  if (s_state.running && s_state.link_trusted &&
+      s_state.conn_handle == item->conn_handle &&
       s_state.conn_generation == item->conn_generation) {
     subscribed = item->type == PEAK_BLE_TX_NUS ? s_state.nus_subscribed
                                                : s_state.ota_status_subscribed;
@@ -600,6 +604,7 @@ static void set_disconnected(uint16_t conn_handle) {
     s_state.mtu = BLE_ATT_MTU_DFLT;
     s_state.nus_subscribed = false;
     s_state.ota_status_subscribed = false;
+    s_state.link_trusted = false;
     s_state.conn_generation++;
     changed = true;
   }
@@ -635,10 +640,33 @@ static void log_connection_interval(uint16_t conn_handle) {
            desc.conn_itvl * 1.25f, desc.conn_latency);
 }
 
+static void update_link_trust(uint16_t conn_handle) {
+  bool trusted = peak_ble_security_link_trusted(conn_handle);
+  bool send_status;
+  taskENTER_CRITICAL(&s_state_lock);
+  if (s_state.conn_handle == conn_handle) {
+    s_state.link_trusted = trusted;
+  }
+  send_status = trusted && s_state.ota_status_subscribed;
+  taskEXIT_CRITICAL(&s_state_lock);
+  if (send_status) {
+    queue_current_status();
+  }
+}
+
 static int gap_event(struct ble_gap_event *event, void *arg) {
   (void)arg;
 
+  int security_rc = peak_ble_security_gap_event(event);
+
   switch (event->type) {
+  case BLE_GAP_EVENT_ENC_CHANGE:
+    update_link_trust(event->enc_change.conn_handle);
+    break;
+
+  case BLE_GAP_EVENT_REPEAT_PAIRING:
+    return security_rc;
+
   case BLE_GAP_EVENT_CONNECT:
     if (event->connect.status == 0) {
       bool ota_enabled;
@@ -647,6 +675,7 @@ static int gap_event(struct ble_gap_event *event, void *arg) {
       s_state.mtu = BLE_ATT_MTU_DFLT;
       s_state.nus_subscribed = false;
       s_state.ota_status_subscribed = false;
+      s_state.link_trusted = false;
       s_state.conn_generation++;
       ota_enabled = s_state.ota_enabled;
       taskEXIT_CRITICAL(&s_state_lock);
@@ -1029,7 +1058,7 @@ static esp_err_t vesc_transport_send(const uint8_t *data, size_t len) {
   };
   taskENTER_CRITICAL(&s_state_lock);
   if (!s_state.running || s_state.conn_handle == BLE_HS_CONN_HANDLE_NONE ||
-      !s_state.nus_subscribed || s_state.ota_active) {
+      !s_state.link_trusted || !s_state.nus_subscribed || s_state.ota_active) {
     taskEXIT_CRITICAL(&s_state_lock);
     return ESP_ERR_INVALID_STATE;
   }
@@ -1067,6 +1096,7 @@ esp_err_t peak_ble_start(const peak_ble_config_t *config) {
   s_state.mtu = BLE_ATT_MTU_DFLT;
   s_state.nus_subscribed = false;
   s_state.ota_status_subscribed = false;
+  s_state.link_trusted = false;
   s_state.ota_active = false;
   s_state.conn_generation++;
   taskEXIT_CRITICAL(&s_state_lock);
@@ -1098,6 +1128,7 @@ esp_err_t peak_ble_start(const peak_ble_config_t *config) {
     return err;
   }
   s_nimble_initialized = true;
+  peak_ble_security_configure(config);
 
   ble_svc_gap_init();
   ble_svc_gatt_init();
@@ -1124,8 +1155,9 @@ esp_err_t peak_ble_start(const peak_ble_config_t *config) {
   taskEXIT_CRITICAL(&s_state_lock);
   nimble_port_freertos_init(host_task);
 
-  ESP_LOGI(TAG, "PEAK BLE started (OTA %s)",
-           s_state.ota_enabled ? "enabled" : "disabled");
+  ESP_LOGI(TAG, "PEAK BLE started (OTA %s, pairing %s)",
+           s_state.ota_enabled ? "enabled" : "disabled",
+           config != NULL && config->pairing_window_s > 0 ? "open" : "closed");
   return ESP_OK;
 }
 
@@ -1136,6 +1168,7 @@ esp_err_t peak_ble_stop(void) {
   s_state.running = false;
   s_state.nus_subscribed = false;
   s_state.ota_status_subscribed = false;
+  s_state.link_trusted = false;
   taskEXIT_CRITICAL(&s_state_lock);
 
   if (!was_running && !s_nimble_initialized && !s_hosted_bt_enabled &&

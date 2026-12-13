@@ -85,7 +85,9 @@ python3 scripts/ble-ota/ble-ota.py --address <address> build/peak.bin
 ```
 
 The tool checks and hashes the image before connecting, then writes it to the
-inactive OTA slot. If the connection drops, run it again; the transfer starts
+inactive OTA slot. OTA and VESC Tool need a bonded device: pair during the
+first 120 s after a configuration-mode boot, entering the passkey shown on
+the display ([details](software/docs/spikes/ble-pairing.md)). If the connection drops, run it again; the transfer starts
 over. The GATT protocol and the security plan are in
 [software/docs/ble-architecture.md](software/docs/ble-architecture.md).
 

@@ -40,6 +40,20 @@ static const ble_uuid128_t s_ota_status_uuid =
     BLE_UUID128_INIT(0x1b, 0xd7, 0x90, 0xec, 0xe8, 0xb9, 0x75, 0x80, 0x0a, 0x46,
                      0x44, 0xd3, 0x04, 0x07, 0xed, 0xa6);
 
+/*
+ * NUS and OTA need an encrypted, authenticated (MITM) link (ADR-0006). A
+ * client touching them on a plain link gets "Insufficient Authentication",
+ * which is what makes iOS, Android and desktop OSes start pairing. The CCCD
+ * (subscribe) write is protected the same way. Bonding is checked again in
+ * peak_ble.c before any data moves.
+ */
+#define PEAK_BLE_CHR_F_WRITE_SECURE                                            \
+  (BLE_GATT_CHR_F_WRITE_ENC | BLE_GATT_CHR_F_WRITE_AUTHEN)
+#define PEAK_BLE_CHR_F_READ_SECURE                                             \
+  (BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_READ_AUTHEN)
+#define PEAK_BLE_CHR_F_NOTIFY_SECURE                                           \
+  (BLE_GATT_CHR_F_NOTIFY_INDICATE_ENC | BLE_GATT_CHR_F_NOTIFY_INDICATE_AUTHEN)
+
 uint16_t peak_ble_nus_tx_val_handle;
 uint16_t peak_ble_ota_status_val_handle;
 
@@ -211,12 +225,13 @@ static const struct ble_gatt_chr_def s_nus_characteristics[] = {
     {
         .uuid = &s_nus_rx_uuid.u,
         .access_cb = nus_rx_access,
-        .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
+        .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP |
+                 PEAK_BLE_CHR_F_WRITE_SECURE,
     },
     {
         .uuid = &s_nus_tx_uuid.u,
         .access_cb = nus_tx_access,
-        .flags = BLE_GATT_CHR_F_NOTIFY,
+        .flags = BLE_GATT_CHR_F_NOTIFY | PEAK_BLE_CHR_F_NOTIFY_SECURE,
         .val_handle = &peak_ble_nus_tx_val_handle,
     },
     {0},
@@ -226,17 +241,18 @@ static const struct ble_gatt_chr_def s_ota_characteristics[] = {
     {
         .uuid = &s_ota_control_uuid.u,
         .access_cb = ota_control_access,
-        .flags = BLE_GATT_CHR_F_WRITE,
+        .flags = BLE_GATT_CHR_F_WRITE | PEAK_BLE_CHR_F_WRITE_SECURE,
     },
     {
         .uuid = &s_ota_data_uuid.u,
         .access_cb = ota_data_access,
-        .flags = BLE_GATT_CHR_F_WRITE,
+        .flags = BLE_GATT_CHR_F_WRITE | PEAK_BLE_CHR_F_WRITE_SECURE,
     },
     {
         .uuid = &s_ota_status_uuid.u,
         .access_cb = ota_status_access,
-        .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+        .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY |
+                 PEAK_BLE_CHR_F_READ_SECURE | PEAK_BLE_CHR_F_NOTIFY_SECURE,
         .val_handle = &peak_ble_ota_status_val_handle,
     },
     {0},
