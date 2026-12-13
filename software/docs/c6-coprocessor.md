@@ -116,8 +116,8 @@ Recovered from Dawid's local checkout (`software/esp-hosted-mcu/slave/`):
 
 ## Decision: remove the `esp-hosted-mcu` submodule
 
-Recommendation: delete `software/esp-hosted-mcu` and build the C6 image from
-the registry release, as above.
+Decided by Dawid on 2026-12-13: delete `software/esp-hosted-mcu` and build the
+C6 image from the registry release, as above (CycleIQ/peak#24). Why:
 
 - The P4 build doesn't use the submodule; it uses the managed component. Two
   copies of the same library can drift apart, and nothing checks that they
@@ -157,11 +157,11 @@ Peak's own C6 settings go in a small committed `sdkconfig.defaults` overlay
 
 ## Follow-ups
 
-- Remove the submodule, pin `espressif/esp_hosted` in the manifest, and add
-  `software/coprocessor/` with the Peak `sdkconfig.defaults` overlay and a
-  `build-c6.sh` that reads the version from `dependencies.lock`.
-- Build the C6 image in CI, from the version in `dependencies.lock`, and fail
-  if it doesn't build.
-- Ship the C6 image with each display release, and update it from the P4 over
-  SDIO when its version differs (bike stopped, like the P4 OTA).
-- Wire the slave reset through `C6_WKUP` (problem 1).
+- CycleIQ/peak#24: remove the submodule, pin `espressif/esp_hosted` in the
+  manifest, and add `software/coprocessor/` with the Peak `sdkconfig.defaults`
+  overlay and a `build-c6.sh` that reads the version from `dependencies.lock`.
+- CycleIQ/peak#25: build the C6 image in CI.
+- CycleIQ/peak#26: ship the C6 image with each display release, and update it
+  from the P4 over SDIO when its version differs (bike stopped).
+- CycleIQ/peak#27: reset the C6 through `C6_WKUP` (problem 1).
+- CycleIQ/peak#28: Bluetooth-only C6 image (problem 3).
