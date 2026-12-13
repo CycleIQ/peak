@@ -2,6 +2,7 @@ idf_component_register(
   SRCS
     "peak_ble.c"
     "peak_ble_gatt.c"
+    "peak_ble_security.c"
   INCLUDE_DIRS
     "include"
   PRIV_INCLUDE_DIRS
@@ -12,6 +13,7 @@ idf_component_register(
     bt
     esp_hw_support
     esp_system
+    esp_timer
     espressif__esp_hosted
     peak_ota
 )

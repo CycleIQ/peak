@@ -5,6 +5,7 @@
 | Doc | What it covers |
 | --- | --- |
 | [ble-architecture.md](ble-architecture.md) | BLE ownership on the P4, the VESC Tool NUS bridge, the PEAK OTA v1 GATT protocol, the security and rollback plan, and the hardware test matrix |
+| [spikes/ble-pairing.md](spikes/ble-pairing.md) | BLE pairing spike (peak#19): what the prototype does, the bench test matrix, the recommendation |
 | [c6-coprocessor.md](c6-coprocessor.md) | How the ESP32-C6 ESP-Hosted image is built, flashed and kept in step with the P4 |
 | [../test/host/README.md](../test/host/README.md) | Host unit tests: how to run them and add one |
 
