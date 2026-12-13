@@ -9,6 +9,7 @@
 #include "port/backlight.h"
 #include "port/display_port.h"
 #include "ui/home.h"
+#include "ui/passkey.h"
 
 #define DISPLAY_UI_TASK_STACK_SIZE 6144
 #define DISPLAY_UI_TASK_PRIORITY 4
@@ -23,6 +24,8 @@ typedef struct {
   bool state_pending;
   bool blink_pending;
   bool sleep_pending;
+  uint32_t passkey;
+  bool passkey_pending;
   StaticSemaphore_t init_done_storage;
   SemaphoreHandle_t init_done;
   StaticSemaphore_t sleep_done_storage;
@@ -53,8 +56,11 @@ static TickType_t wait_ticks(uint32_t delay_ms) {
 }
 
 static bool process_pending_work(display_home_t *home,
+                                 display_passkey_t *passkey_view,
                                  display_effects_t *effects) {
   display_state_t state;
+  uint32_t passkey;
+  bool passkey_pending;
   bool state_pending;
   bool blink_pending;
   bool sleep_pending;
@@ -67,6 +73,9 @@ static bool process_pending_work(display_home_t *home,
   s_runtime.blink_pending = false;
   sleep_pending = s_runtime.sleep_pending;
   s_runtime.sleep_pending = false;
+  passkey = s_runtime.passkey;
+  passkey_pending = s_runtime.passkey_pending;
+  s_runtime.passkey_pending = false;
   portEXIT_CRITICAL(&s_runtime.lock);
 
   if (sleep_pending) {
@@ -76,6 +85,9 @@ static bool process_pending_work(display_home_t *home,
   }
   if (state_pending) {
     display_home_update(home, &state);
+  }
+  if (passkey_pending) {
+    display_passkey_set(passkey_view, passkey);
   }
 
   if (blink_pending) {
@@ -103,10 +115,12 @@ static bool process_pending_work(display_home_t *home,
 static void display_ui_task(void *arg) {
   (void)arg;
   display_home_t home = {0};
+  display_passkey_t passkey_view = {0};
   display_effects_t effects = {0};
   s_runtime.init_result = display_port_init();
   if (s_runtime.init_result == ESP_OK) {
     display_home_create(&home);
+    display_passkey_create(&passkey_view);
 
     s_runtime.init_result = backlight_set_percent(100);
     if (s_runtime.init_result == ESP_OK) {
@@ -121,7 +135,7 @@ static void display_ui_task(void *arg) {
     xSemaphoreGive(s_runtime.init_done);
 
     for (;;) {
-      if (process_pending_work(&home, &effects)) {
+      if (process_pending_work(&home, &passkey_view, &effects)) {
         vTaskDelete(NULL);
         return;
       }
@@ -197,6 +211,26 @@ esp_err_t display_blink_backlight(void) {
     return ESP_ERR_INVALID_STATE;
   }
   s_runtime.blink_pending = true;
+  task = s_runtime.task;
+  portEXIT_CRITICAL(&s_runtime.lock);
+
+  xTaskNotifyGive(task);
+  return ESP_OK;
+}
+
+esp_err_t display_show_passkey(uint32_t passkey) {
+  if (passkey != DISPLAY_PASSKEY_NONE && passkey > 999999U) {
+    return ESP_ERR_INVALID_ARG;
+  }
+
+  TaskHandle_t task;
+  portENTER_CRITICAL(&s_runtime.lock);
+  if (!s_runtime.ready) {
+    portEXIT_CRITICAL(&s_runtime.lock);
+    return ESP_ERR_INVALID_STATE;
+  }
+  s_runtime.passkey = passkey;
+  s_runtime.passkey_pending = true;
   task = s_runtime.task;
   portEXIT_CRITICAL(&s_runtime.lock);
 

@@ -31,6 +31,8 @@
 #include "vesc/vesc_bridge.h"
 
 #define PEAK_APP_TASK_STACK_SIZE 8192
+/* BLE pairing window after a configuration-mode boot (CycleIQ/peak#19). */
+#define PEAK_BLE_PAIRING_WINDOW_S 120U
 
 static const char *TAG = "peak_app";
 static i2c_master_bus_handle_t bus_handle;
@@ -127,6 +129,15 @@ static void handle_boot_mountain_mode(void) {
   }
 }
 
+/* Runs on the NimBLE host task; display_show_passkey() doesn't block. */
+static void handle_ble_passkey(uint32_t passkey) {
+  esp_err_t ret = display_show_passkey(
+      passkey == PEAK_BLE_PASSKEY_NONE ? DISPLAY_PASSKEY_NONE : passkey);
+  if (ret != ESP_OK) {
+    ESP_LOGW(TAG, "failed to show BLE passkey: %s", esp_err_to_name(ret));
+  }
+}
+
 static void nvs_init(void) {
   esp_err_t ret = nvs_flash_init();
   if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
@@ -173,8 +184,13 @@ static void peak_app_task(void *arg) {
   buttons_on(BTN_UP, BTN_EVENT_LONG_PRESS_START, handle_support_mode_toggle);
   buttons_on(BTN_DOWN, BTN_EVENT_CLICK, handle_gear_down);
 
+  // Configuration mode (POWER+DOWN at boot) is the maintenance window: it
+  // allows OTA and opens BLE pairing for a short time.
   peak_ble_config_t ble_config = {
       .ota_enabled = boot_mode == BOOT_MODE_CONFIG,
+      .pairing_window_s =
+          boot_mode == BOOT_MODE_CONFIG ? PEAK_BLE_PAIRING_WINDOW_S : 0,
+      .passkey_cb = handle_ble_passkey,
   };
   esp_err_t ble_ret = peak_ble_start(&ble_config);
   if (ble_ret != ESP_OK) {
