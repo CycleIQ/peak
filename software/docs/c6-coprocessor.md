@@ -87,11 +87,10 @@ Bluetooth) was 1,247,408 bytes.
   pool allocated once, as 2.x did by default, instead of allocating each
   packet on the DMA heap. 2.x's `CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM` no
   longer exists.
-- The 3.x C6 image initializes its Bluetooth controller at boot
-  (`CONFIG_ESP_HOSTED_CP_FEAT_BT_AUTO_INIT=y`), so on every P4 boot
-  `esp_hosted_bt_controller_init()` reports the controller as already
-  initialized and `peak_ble` resets it before use. The warning
-  "Hosted BT controller already initialized; resetting it" is expected.
+- The C6 image registers its Bluetooth feature at boot
+  (`CONFIG_ESP_HOSTED_CP_FEAT_BT_AUTO_INIT=y`) but doesn't start the
+  controller (`CONFIG_ESP_HOSTED_CP_AUTO_START_BT_ON_HOSTED_INIT` is off), so
+  the P4 still initializes and enables it, as with 2.x.
 
 ## Flash
 
