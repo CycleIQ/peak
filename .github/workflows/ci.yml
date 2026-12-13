@@ -1,9 +1,9 @@
 name: CI
 
-# Firmware build for the ESP32-P4, BLE OTA tool tests and the formatting check
-# for the Peak display. Tags `v*` also publish a release with `peak.bin`, so
-# the BLE OTA tool can flash it directly.
-# See CycleIQ/peak#15.
+# Firmware build for the ESP32-P4, host unit tests, BLE OTA tool tests and the
+# formatting check for the Peak display. Tags `v*` also publish a release with
+# `peak.bin`, so the BLE OTA tool can flash it directly.
+# See CycleIQ/peak#15 and CycleIQ/peak#18 (host tests).
 
 on:
   pull_request:
@@ -80,6 +80,32 @@ jobs:
             software/build/flasher_args.json
             software/build/flash_args
 
+  host-tests:
+    name: Host tests (${{ matrix.compiler.cc }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler:
+          - { cc: gcc, cxx: g++ }
+          - { cc: clang, cxx: clang++ }
+    env:
+      CC: ${{ matrix.compiler.cc }}
+      CXX: ${{ matrix.compiler.cxx }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Configure
+        # C++20, -Werror, ASan + UBSan. See software/test/host/README.md.
+        run: |
+          cmake --version
+          "$CXX" --version
+          cmake -S software/test/host -B build-host
+      - name: Build
+        run: cmake --build build-host --parallel
+      - name: Test
+        run: ctest --test-dir build-host --output-on-failure
+
   ble-ota-tests:
     name: BLE OTA tool tests
     runs-on: ubuntu-24.04
@@ -113,7 +139,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, ble-ota-tests, format]
+    needs: [build, host-tests, ble-ota-tests, format]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

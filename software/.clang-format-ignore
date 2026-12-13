@@ -4,3 +4,6 @@ components/vesc/crc.c
 components/vesc/crc.h
 components/vesc/packet.c
 components/vesc/include/vesc/packet.h
+
+# Vendored doctest header (see docs/adr/0001-doctest-for-host-tests.md).
+test/host/third_party/doctest/doctest.h

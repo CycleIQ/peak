@@ -7,8 +7,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "kt_frame.h"
 
-#define KT_RX_PACKET_SIZE 12
 #define KT_TX_PACKET_SIZE 13
 #define KT_POWER_GPIO GPIO_NUM_9
 #define KT_NORMAL_SPEED_LIMIT_KPH 25
@@ -48,27 +48,15 @@ static uint8_t kt_clamp_gear(uint8_t gear, esc_ride_mode_t mode) {
   return gear > max_gear ? max_gear : gear;
 }
 
-static bool kt_valid_packet(const uint8_t *packet) {
-  if (packet[0] != 0x41 || packet[2] != 0 || packet[10] != 0 ||
-      packet[11] != 0) {
-    return false;
-  }
-
-  uint8_t checksum = 0;
-  for (size_t i = 0; i < KT_RX_PACKET_SIZE; ++i) {
-    if (i != 6) {
-      checksum ^= packet[i];
-    }
-  }
-  return checksum == packet[6];
-}
-
 static void kt_parse_packet(const uint8_t *packet) {
-  uint16_t wheel_period_ms = ((uint16_t)packet[3] << 8) | packet[4];
+  esc_kt_frame_status_t status;
   esc_kt_snapshot_t snapshot;
 
+  esc_kt_frame_parse(packet, &status);
+  uint16_t wheel_period_ms = status.wheel_period_ms;
+
   xSemaphoreTake(s_mutex, portMAX_DELAY);
-  s_state.snapshot.battery_percent = packet[1];
+  s_state.snapshot.battery_percent = status.battery_percent;
   s_state.snapshot.speed_kph =
       wheel_period_ms == 0
           ? 0
@@ -76,12 +64,12 @@ static void kt_parse_packet(const uint8_t *packet) {
                 3.6f;
   s_state.snapshot.wheel_rpm =
       wheel_period_ms == 0 ? 0 : 60000.0f / wheel_period_ms;
-  s_state.snapshot.power_w = (uint16_t)packet[8] * 13;
-  s_state.snapshot.motor_temp_c = (int8_t)packet[9] + 15;
-  s_state.snapshot.throttle_active = (packet[7] & 0x01u) != 0;
-  s_state.snapshot.cruise_active = (packet[7] & 0x08u) != 0;
-  s_state.snapshot.assist_active = (packet[7] & 0x10u) != 0;
-  s_state.snapshot.brake_active = (packet[7] & 0x20u) != 0;
+  s_state.snapshot.power_w = status.power_w;
+  s_state.snapshot.motor_temp_c = status.motor_temp_c;
+  s_state.snapshot.throttle_active = status.throttle_active;
+  s_state.snapshot.cruise_active = status.cruise_active;
+  s_state.snapshot.assist_active = status.assist_active;
+  s_state.snapshot.brake_active = status.brake_active;
   s_state.snapshot.has_telemetry = true;
   snapshot = s_state.snapshot;
   xSemaphoreGive(s_mutex);
@@ -130,14 +118,14 @@ static void kt_create_packet(uint8_t *packet) {
 
 static void kt_receive_task(void *arg) {
   (void)arg;
-  uint8_t packet[KT_RX_PACKET_SIZE] = {0};
+  uint8_t packet[ESC_KT_FRAME_RX_LEN] = {0};
   uint8_t byte;
 
   while (true) {
     if (uart_read_bytes(s_port, &byte, 1, portMAX_DELAY) > 0) {
       memmove(packet, packet + 1, sizeof(packet) - 1);
       packet[sizeof(packet) - 1] = byte;
-      if (kt_valid_packet(packet)) {
+      if (esc_kt_frame_valid(packet)) {
         kt_parse_packet(packet);
       }
     }

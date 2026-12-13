@@ -2,7 +2,7 @@ set(esc_sources "esc.c")
 set(esc_requires freertos esp_driver_gpio esp_driver_uart)
 
 if(CONFIG_PEAK_ESC_BACKEND_KT)
-    list(APPEND esc_sources "kt.c")
+    list(APPEND esc_sources "kt.c" "kt_frame.c")
 else()
     list(APPEND esc_sources "cycleiq.c")
     list(APPEND esc_requires connection cycleiq_protocol)
