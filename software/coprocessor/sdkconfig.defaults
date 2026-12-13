@@ -1,0 +1,14 @@
+# Peak's overrides for the ESP32-C6 co-processor image.
+#
+# build-c6.sh builds the ESP-Hosted example
+# bluetooth/esp_hosted_nimble/bleprph_minimal/cp (BT controller only, HCI over
+# SDIO, no Wi-Fi) at the espressif/esp_hosted version pinned in
+# software/dependencies.lock, and loads this file after the example's own
+# sdkconfig.defaults and sdkconfig.defaults.esp32c6. Keep this file to settings
+# Peak really needs, each with the reason.
+
+# SDIO datapath: stream (IDF hardware batching) instead of the 3.x default,
+# software aggregation. SW_AGGR needs an ESP-IDF patched past the 4092-byte
+# SDIO send cap, which v6.0.1 doesn't have, and the build refuses to run on
+# it. Stream is the mode the 2.12.8 image used; the 3.x host adapts to it.
+CONFIG_EH_TRANSPORT_CP_SDIO_MODE_STREAM=y

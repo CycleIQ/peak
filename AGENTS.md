@@ -53,8 +53,8 @@ software/                the ESP-IDF project (run idf.py from here)
   docs/                  BLE architecture, C6 co-processor, repo ADRs
                          (docs/adr/); see docs/README.md
   prototypes/            HTML UI sketches, not firmware
-  esp-hosted-mcu/        git submodule, unused by the build; being removed
-                         (CycleIQ/peak#24)
+  coprocessor/           ESP32-C6 image: build-c6.sh and Peak's
+                         sdkconfig.defaults overlay (docs/c6-coprocessor.md)
   sdkconfig.defaults     committed config; sdkconfig is generated, gitignored
   dependencies.lock      pinned IDF components (LVGL, ST7701, ESP-Hosted)
 ```
@@ -71,6 +71,14 @@ git submodule update --init software/components/cycleiq_protocol
 cd software
 idf.py set-target esp32p4        # once per fresh checkout
 idf.py build                     # -> build/peak.bin
+```
+
+The ESP32-C6 co-processor image (ESP-Hosted, Bluetooth only) is built
+separately, from the repo root, at the `esp_hosted` version in
+`software/dependencies.lock`:
+
+```sh
+software/coprocessor/build-c6.sh  # -> build-c6/cp/build/*.bin
 ```
 
 Host unit tests, BLE OTA tool tests and the format check (all run in CI),
@@ -143,8 +151,9 @@ The full version is in CONTRIBUTING.md; in short:
   Change frames in `cycleiq-protocol` (a `protocol-change` issue first), tag
   it, then bump the submodule to that tag here. Submodules point only at
   tagged protocol versions and use HTTPS URLs.
-- **C6 image:** a change to `esp_hosted` in `dependencies.lock` needs a
-  rebuilt C6 image in the same change ([rule](software/docs/c6-coprocessor.md#the-rule)).
+- **C6 image:** `espressif/esp_hosted` is pinned exactly in
+  `software/main/idf_component.yml`; a change to it needs a rebuilt C6 image
+  (`software/coprocessor/build-c6.sh`) in the same change ([rule](software/docs/c6-coprocessor.md#the-rule)).
 - **Upstream VESC files** listed in `software/.clang-format-ignore` stay as
   upstream wrote them.
 - **Mountain mode** comes only from the boot combo and never persists

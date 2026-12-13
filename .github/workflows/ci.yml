@@ -40,7 +40,6 @@ jobs:
           # `git describe`.
           fetch-depth: 0
       - name: Check out the protocol submodule
-        # esp-hosted-mcu is not part of the P4 build, so only this one.
         working-directory: .
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
