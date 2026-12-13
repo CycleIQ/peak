@@ -1,7 +1,7 @@
 #include "buttons.h"
-#include "io/button.h"
 #include "esp_log.h"
 #include "freertos/idf_additions.h"
+#include "io/button.h"
 #include <stdbool.h>
 
 #define BTN_UP_PIN 6

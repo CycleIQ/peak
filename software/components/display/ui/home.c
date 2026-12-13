@@ -159,8 +159,7 @@ static void apply_temperature_style(lv_obj_t *label, bool valid,
   lv_obj_set_style_text_opa(label, LV_OPA_COVER, LV_PART_MAIN);
 
   if (!valid) {
-    lv_obj_set_style_text_color(label, lv_color_hex(COLOR_MUTED),
-                                LV_PART_MAIN);
+    lv_obj_set_style_text_color(label, lv_color_hex(COLOR_MUTED), LV_PART_MAIN);
     return;
   }
 
@@ -200,10 +199,15 @@ static void update_temperature(lv_obj_t *label, bool *display_valid,
 
   char text[8];
   if (valid) {
-    snprintf(text, sizeof(text), "%d\xC2\xB0" "C", temperature_c);
+    snprintf(text, sizeof(text),
+             "%d\xC2\xB0"
+             "C",
+             temperature_c);
     *display_c = temperature_c;
   } else {
-    snprintf(text, sizeof(text), "--\xC2\xB0" "C");
+    snprintf(text, sizeof(text),
+             "--\xC2\xB0"
+             "C");
   }
   lv_label_set_text(label, text);
   apply_temperature_style(label, valid, temperature_c);
@@ -212,8 +216,8 @@ static void update_temperature(lv_obj_t *label, bool *display_valid,
 
 static void update_temperatures(display_home_t *home,
                                 const display_state_t *state) {
-  bool motor_valid = temperature_from_state(
-      state, DISPLAY_STATE_MOTOR_TEMP, state->motor_temp_c);
+  bool motor_valid = temperature_from_state(state, DISPLAY_STATE_MOTOR_TEMP,
+                                            state->motor_temp_c);
   update_temperature(home->motor_temp, &home->motor_temp_valid,
                      &home->motor_temp_display_c, motor_valid,
                      state->motor_temp_c);
@@ -350,7 +354,8 @@ void display_home_create(display_home_t *home) {
   lv_obj_align(motor_temp_label, LV_ALIGN_TOP_MID, -120, 386);
 
   home->motor_temp = lv_label_create(home->screen);
-  lv_label_set_text(home->motor_temp, "--\xC2\xB0" "C");
+  lv_label_set_text(home->motor_temp, "--\xC2\xB0"
+                                      "C");
   lv_obj_set_style_text_color(home->motor_temp, lv_color_hex(COLOR_MUTED),
                               LV_PART_MAIN);
 #if LV_FONT_MONTSERRAT_48
@@ -361,12 +366,13 @@ void display_home_create(display_home_t *home) {
 
   lv_obj_t *controller_temp_label = lv_label_create(home->screen);
   lv_label_set_text(controller_temp_label, "CONTROLLER");
-  lv_obj_set_style_text_color(controller_temp_label,
-                              lv_color_hex(COLOR_MUTED), LV_PART_MAIN);
+  lv_obj_set_style_text_color(controller_temp_label, lv_color_hex(COLOR_MUTED),
+                              LV_PART_MAIN);
   lv_obj_align(controller_temp_label, LV_ALIGN_TOP_MID, 120, 386);
 
   home->controller_temp = lv_label_create(home->screen);
-  lv_label_set_text(home->controller_temp, "--\xC2\xB0" "C");
+  lv_label_set_text(home->controller_temp, "--\xC2\xB0"
+                                           "C");
   lv_obj_set_style_text_color(home->controller_temp, lv_color_hex(COLOR_MUTED),
                               LV_PART_MAIN);
 #if LV_FONT_MONTSERRAT_48

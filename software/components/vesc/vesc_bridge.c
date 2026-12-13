@@ -379,7 +379,8 @@ esp_err_t vesc_bridge_start(const transport_iface_t *const *transports,
   }
 
   if (!s_can_registered) {
-    esp_err_t ret = can_register_cb(BRIDGE_CAN_ID, 0xFF, handle_can_frame, NULL);
+    esp_err_t ret =
+        can_register_cb(BRIDGE_CAN_ID, 0xFF, handle_can_frame, NULL);
     if (ret != ESP_OK) {
       ESP_LOGE(TAG, "Failed to register CAN callback");
 

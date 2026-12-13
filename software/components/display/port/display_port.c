@@ -1,5 +1,5 @@
-#include "backlight.h"
 #include "display_port.h"
+#include "backlight.h"
 #include "st7701_commands.h"
 
 #include "driver/gpio.h"
@@ -147,9 +147,8 @@ static esp_err_t lvgl_init(esp_lcd_panel_handle_t panel) {
   const size_t buffer_size = DISPLAY_H_RES * DISPLAY_LVGL_DRAW_ROWS *
                              lv_color_format_get_size(LV_COLOR_FORMAT_RGB888);
   for (size_t i = 0; i < 2; ++i) {
-    s_draw_buffers[i] =
-        heap_caps_aligned_alloc(LV_DRAW_BUF_ALIGN, buffer_size,
-                                MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    s_draw_buffers[i] = heap_caps_aligned_alloc(
+        LV_DRAW_BUF_ALIGN, buffer_size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     ESP_RETURN_ON_FALSE(s_draw_buffers[i] != NULL, ESP_ERR_NO_MEM, TAG,
                         "Failed to allocate LVGL draw buffer");
   }
@@ -167,7 +166,7 @@ static esp_err_t lvgl_init(esp_lcd_panel_handle_t panel) {
       .on_color_trans_done = color_transfer_done,
   };
   return esp_lcd_dpi_panel_register_event_callbacks(panel, &callbacks,
-                                                     s_display);
+                                                    s_display);
 }
 
 esp_err_t display_port_init(void) {

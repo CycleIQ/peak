@@ -1,0 +1,8 @@
+# Style for CycleIQ protocol C code: LLVM base, 2-space indents, 80 columns.
+# CI runs `clang-format --dry-run --Werror` with clang-format 21.1.8.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+IndentWidth: 2
+ColumnLimit: 80
+...

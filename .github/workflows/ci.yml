@@ -1,0 +1,138 @@
+name: CI
+
+# Firmware build for the ESP32-P4, BLE OTA tool tests and the formatting check
+# for the Peak display. Tags `v*` also publish a release with `peak.bin`, so
+# the BLE OTA tool can flash it directly.
+# See CycleIQ/peak#15.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (esp32p4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Same ESP-IDF as the cloud environment. Bump both together.
+    container: espressif/idf:v6.0.1
+    defaults:
+      run:
+        shell: bash
+        working-directory: software
+    env:
+      # Without this the build fails with "Missing required kconfig option
+      # after retry" (component manager version check).
+      IDF_COMPONENT_CHECK_NEW_VERSION: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history and tags, so the app version comes from
+          # `git describe`.
+          fetch-depth: 0
+      - name: Check out the protocol submodule
+        # esp-hosted-mcu is not part of the P4 build, so only this one.
+        working-directory: .
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init --depth 1 \
+            software/components/cycleiq_protocol
+      - name: Cache managed components
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: software/managed_components
+          key: managed-components-${{ hashFiles('software/dependencies.lock') }}
+      - name: Build
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          idf.py set-target esp32p4
+          idf.py build
+      - name: Size report
+        run: |
+          . "$IDF_PATH/export.sh" > /dev/null
+          idf.py size | tee size.txt
+          {
+            echo "### Firmware size (esp32p4)"
+            echo
+            echo '```'
+            sed -n '/Memory Type Usage Summary/,/Total image size/p' size.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload firmware
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: peak-firmware
+          if-no-files-found: error
+          path: |
+            software/build/peak.bin
+            software/build/bootloader/bootloader.bin
+            software/build/partition_table/partition-table.bin
+            software/build/ota_data_initial.bin
+            software/build/flasher_args.json
+            software/build/flash_args
+
+  ble-ota-tests:
+    name: BLE OTA tool tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unit tests
+        working-directory: software/scripts/ble-ota
+        run: |
+          python3 --version
+          python3 -m unittest -v
+
+  format:
+    name: Format (clang-format)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install clang-format
+        # Pinned so local and CI output match. Bump together with the
+        # cloud environment setup script.
+        run: pipx install clang-format==21.1.8
+      - name: Check formatting
+        # Skips the files listed in software/.clang-format-ignore.
+        working-directory: software
+        run: |
+          clang-format --version
+          git ls-files '*.c' '*.h' '*.cpp' '*.hpp' \
+            | xargs clang-format --dry-run --Werror
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, ble-ota-tests, format]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: peak-firmware
+          path: firmware
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # A tag with a suffix (v1.0.0-rc1) is a pre-release.
+          prerelease=()
+          if [[ "$TAG" == *-* ]]; then prerelease=(--prerelease); fi
+          cd firmware
+          sha256sum peak.bin > peak.bin.sha256
+          gh release create "$TAG" peak.bin peak.bin.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "$TAG" "${prerelease[@]}"

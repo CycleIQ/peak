@@ -1,0 +1,6 @@
+# Files copied from upstream VESC (Benjamin Vedder). Kept as upstream wrote
+# them so later syncs stay clean.
+components/vesc/crc.c
+components/vesc/crc.h
+components/vesc/packet.c
+components/vesc/include/vesc/packet.h

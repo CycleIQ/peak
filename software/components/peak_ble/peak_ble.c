@@ -255,8 +255,8 @@ static peak_ble_ota_error_t wire_error_from_esp(esp_err_t error) {
 static void set_wire_status(uint8_t last_command,
                             const peak_ota_status_t *status,
                             esp_err_t operation_error, bool notify) {
-  esp_err_t source_error = status->last_error != ESP_OK ? status->last_error
-                                                        : operation_error;
+  esp_err_t source_error =
+      status->last_error != ESP_OK ? status->last_error : operation_error;
   uint32_t error = wire_error_from_esp(source_error);
 
   taskENTER_CRITICAL(&s_state_lock);
@@ -308,8 +308,8 @@ static bool data_status_should_notify(const peak_ota_status_t *status,
   previous_error = read_le32(&s_wire_status[12]);
   taskEXIT_CRITICAL(&s_state_lock);
 
-  esp_err_t source_error = status->last_error != ESP_OK ? status->last_error
-                                                        : operation_error;
+  esp_err_t source_error =
+      status->last_error != ESP_OK ? status->last_error : operation_error;
   uint32_t error = wire_error_from_esp(source_error);
   if (operation_error != ESP_OK || previous_state != (uint8_t)status->state ||
       previous_error != error || previous_total != status->total_size ||

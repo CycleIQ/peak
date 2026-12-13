@@ -37,8 +37,7 @@ static bool battery_monitor_started;
 
 volatile float battery_voltage = 0.0f;
 
-static bool battery_adc_calibration_init(adc_unit_t unit,
-                                         adc_channel_t channel,
+static bool battery_adc_calibration_init(adc_unit_t unit, adc_channel_t channel,
                                          adc_cali_handle_t *out_handle) {
   adc_cali_handle_t handle = NULL;
   bool calibrated = false;
@@ -81,9 +80,9 @@ static void battery_monitor_task(void *arg) {
     esp_err_t ret = ESP_FAIL;
 
     if (battery_adc_calibrated) {
-      ret = adc_oneshot_get_calibrated_result(
-          battery_adc_handle, battery_adc_cali_handle, battery_adc_channel,
-          &adc_mv);
+      ret = adc_oneshot_get_calibrated_result(battery_adc_handle,
+                                              battery_adc_cali_handle,
+                                              battery_adc_channel, &adc_mv);
     }
 
     if (ret == ESP_OK) {
@@ -119,9 +118,8 @@ void battery_monitor_init() {
   ESP_ERROR_CHECK(adc_oneshot_config_channel(
       battery_adc_handle, battery_adc_channel, &channel_config));
 
-  battery_adc_calibrated =
-      battery_adc_calibration_init(unit, battery_adc_channel,
-                                   &battery_adc_cali_handle);
+  battery_adc_calibrated = battery_adc_calibration_init(
+      unit, battery_adc_channel, &battery_adc_cali_handle);
 
   xTaskCreatePinnedToCore(battery_monitor_task, "battery_monitor_task", 4096,
                           NULL, 0, NULL, 0);
