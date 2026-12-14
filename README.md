@@ -35,12 +35,15 @@ required kconfig option after retry".
 git clone https://github.com/CycleIQ/peak.git
 cd peak
 git submodule update --init software/components/cycleiq_protocol
+software/coprocessor/build-c6.sh    # the C6 image that peak.bin carries
 cd software
 idf.py set-target esp32p4
 idf.py build
 ```
 
-The app image is `software/build/peak.bin`. `sdkconfig` is generated from the
+The app image is `software/build/peak.bin`. It carries the ESP32-C6
+co-processor image, which the display installs on the C6 by itself when it
+differs (see [software/docs/c6-coprocessor.md](software/docs/c6-coprocessor.md)). `sdkconfig` is generated from the
 committed `sdkconfig.defaults`. After changing options in `idf.py menuconfig`,
 run `idf.py save-defconfig` and commit the updated `sdkconfig.defaults`.
 
@@ -59,7 +62,9 @@ idf.py -p PORT flash monitor
 `PORT` is the serial device, for example `/dev/ttyACM0` or
 `/dev/cu.usbmodem*`. Exit the monitor with `Ctrl+]`.
 
-The ESP32-C6 has its own firmware, built and flashed separately; see
+Flashing `peak.bin` is enough for the ESP32-C6 too: on its next boot the
+display updates the C6 from the image it carries (bike stopped, a few seconds,
+then one restart). A C6 can also be flashed directly over the J5 header; see
 [software/docs/c6-coprocessor.md](software/docs/c6-coprocessor.md).
 
 ## Update over BLE

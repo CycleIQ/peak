@@ -148,6 +148,23 @@ static void nvs_init(void) {
   ESP_ERROR_CHECK(ret);
 }
 
+// The C6 co-processor may be updated from peak.bin while BLE starts, which
+// takes BLE away for a few seconds and restarts the display (CycleIQ/peak#26).
+// Only do that with the bike stopped. Unknown speed counts as stopped: BLE
+// starts at boot, before the first ESC frame, and the update never touches
+// the motor or the ESC.
+#define PEAK_C6_UPDATE_MAX_SPEED_KPH 1.0f
+
+static bool bike_stopped_for_c6_update(void) {
+  if (!s_esc_ready) {
+    return true;
+  }
+  esc_state_t state;
+  esc_get_state(&state);
+  return (state.valid_fields & ESC_STATE_SPEED) == 0 ||
+         state.speed_kph < PEAK_C6_UPDATE_MAX_SPEED_KPH;
+}
+
 static void peak_app_task(void *arg) {
   (void)arg;
   nvs_init();
@@ -191,6 +208,7 @@ static void peak_app_task(void *arg) {
       .pairing_window_s =
           boot_mode == BOOT_MODE_CONFIG ? PEAK_BLE_PAIRING_WINDOW_S : 0,
       .passkey_cb = handle_ble_passkey,
+      .c6_update_allowed = bike_stopped_for_c6_update(),
   };
   esp_err_t ble_ret = peak_ble_start(&ble_config);
   if (ble_ret != ESP_OK) {

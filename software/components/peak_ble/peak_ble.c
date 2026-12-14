@@ -1,4 +1,5 @@
 #include "peak_ble/peak_ble.h"
+#include "peak_ble_c6_update.h"
 #include "peak_ble_internal.h"
 
 #include "esp_hosted.h"
@@ -863,7 +864,7 @@ static esp_err_t recover_hosted_bt_controller(void) {
   return err;
 }
 
-static esp_err_t hosted_bt_start(void) {
+static esp_err_t hosted_bt_start(bool c6_update_allowed) {
   esp_err_t err = esp_hosted_init();
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "ESP-Hosted init failed: %s", esp_err_to_name(err));
@@ -876,6 +877,10 @@ static esp_err_t hosted_bt_start(void) {
     ESP_LOGE(TAG, "ESP-Hosted connection failed: %s", esp_err_to_name(err));
     goto fail;
   }
+
+  // Bring the C6 image in step with the one in peak.bin before using it. On a
+  // successful update this restarts the P4 and doesn't return.
+  peak_ble_c6_update_check(c6_update_allowed);
 
   uint8_t bt_mac[6];
   err = esp_hosted_iface_mac_addr_get(bt_mac, sizeof(bt_mac), ESP_MAC_BT);
@@ -1114,7 +1119,7 @@ esp_err_t peak_ble_start(const peak_ble_config_t *config) {
   if (err != ESP_OK) {
     return err;
   }
-  err = hosted_bt_start();
+  err = hosted_bt_start(config != NULL && config->c6_update_allowed);
   if (err != ESP_OK) {
     stop_tasks();
     return err;

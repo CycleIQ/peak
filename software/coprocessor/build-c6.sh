@@ -61,11 +61,21 @@ sed -i.bak "/^  espressif\/esp_hosted:$/{n;s/^    version: .*/    version: '==${
 rm -f "${manifest}.bak"
 grep -q "version: '==${version}'" "${manifest}" || die "failed to pin esp_hosted in ${manifest}"
 
+# The image's identity, stored as its app version (esp_app_desc_t.version):
+# the esp_hosted version plus a hash of Peak's overlay. The P4 compares it
+# with what it last installed to decide whether the C6 needs this image
+# (CycleIQ/peak#26). It changes only when the C6 build inputs do, unlike the
+# git-describe default.
+overlay_hash="$(sha256sum "${overlay}" | cut -c1-8)"
+image_version="${version}+peak.${overlay_hash}"
+
 cp "${overlay}" "${project}/sdkconfig.peak"
 cd "${project}"
 # The example's sdkconfig.defaults (and .esp32c6), then Peak's overrides.
-idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.peak" set-target esp32c6
-idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.peak" build
+idf_args=(-D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.peak"
+  -D PROJECT_VER="${image_version}")
+idf.py "${idf_args[@]}" set-target esp32c6
+idf.py "${idf_args[@]}" build
 
 # Check what was actually built.
 built="$(awk '
@@ -79,9 +89,24 @@ grep -q '^CONFIG_EH_TRANSPORT_CP_SDIO_MODE_STREAM=y$' sdkconfig ||
   die "Peak overrides were not applied (SDIO stream mode is off)"
 
 app_bin="$(sed -n 's/.*"app_bin": *"\([^"]*\)".*/\1/p' build/project_description.json)"
-[[ -n "${app_bin}" && -f "build/${app_bin}" ]] || app_bin="$(basename "$(ls build/*.bin | head -1)")"
+[[ -n "${app_bin}" && -f "build/${app_bin}" ]] || die "no app image in ${project}/build"
+grep -q "\"project_version\": *\"${image_version}\"" build/project_description.json ||
+  die "image version is not ${image_version}"
+
+# Everything the P4 build (it embeds c6_app.bin) and a J5 flash need, in one
+# flat directory. flash_args is rewritten for the flat layout.
+image_dir="${work_dir}/image"
+rm -rf "${image_dir}"
+mkdir -p "${image_dir}"
+cp "build/${app_bin}" "${image_dir}/c6_app.bin"
+cp build/bootloader/bootloader.bin build/partition_table/partition-table.bin \
+  build/ota_data_initial.bin "${image_dir}/"
+sed -e 's#[^ ]*/\([^/ ]*\.bin\)#\1#g' -e "s#${app_bin}#c6_app.bin#" \
+  build/flash_args >"${image_dir}/flash_args"
+echo "${image_version}" >"${image_dir}/version.txt"
 
 echo
 echo "build-c6: ESP-Hosted ${version} co-processor image for esp32c6"
-echo "build-c6: app image  ${project}/build/${app_bin} ($(wc -c <"build/${app_bin}") bytes)"
-echo "build-c6: flash with: cd ${project} && idf.py -p <C6 port> flash"
+echo "build-c6: image version ${image_version}"
+echo "build-c6: app image  ${image_dir}/c6_app.bin ($(wc -c <"${image_dir}/c6_app.bin") bytes)"
+echo "build-c6: flash over J5 with: cd ${image_dir} && python -m esptool --chip esp32c6 -p <C6 port> write-flash @flash_args"

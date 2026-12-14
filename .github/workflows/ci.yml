@@ -22,6 +22,8 @@ concurrency:
 jobs:
   build:
     name: Build (esp32p4)
+    # peak.bin embeds the C6 image (CycleIQ/peak#26).
+    needs: build-c6
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # Same ESP-IDF as the cloud environment. Bump both together.
@@ -46,6 +48,11 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git submodule update --init --depth 1 \
             software/components/cycleiq_protocol
+      - name: Download the C6 image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build-c6.outputs.artifact_name }}
+          path: build-c6/image
       - name: Cache managed components
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -101,30 +108,26 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh" > /dev/null
           software/coprocessor/build-c6.sh
-      - name: Collect image
+          echo "artifact_name=c6-coprocessor-esp_hosted-$(cut -d+ -f1 build-c6/image/version.txt)" >> "$GITHUB_OUTPUT"
+      - name: Summary
         run: |
-          mkdir -p c6-image
-          cd build-c6/cp/build
-          app_bin="$(python3 -c 'import json; print(json.load(open("project_description.json"))["app_bin"])')"
-          cp "$app_bin" bootloader/bootloader.bin \
-            partition_table/partition-table.bin ota_data_initial.bin \
-            flash_args "$GITHUB_WORKSPACE/c6-image/"
-          ls -l "$GITHUB_WORKSPACE/c6-image"
           {
             echo "### C6 co-processor image"
             echo
-            echo "ESP-Hosted ${{ steps.build.outputs.esp_hosted_version }}, esp32c6"
+            echo "ESP-Hosted ${{ steps.build.outputs.esp_hosted_version }}, esp32c6, image version $(cat build-c6/image/version.txt)"
             echo
             echo '```'
-            (cd "$GITHUB_WORKSPACE/c6-image" && ls -l)
+            ls -l build-c6/image
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload image
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: c6-coprocessor-esp_hosted-${{ steps.build.outputs.esp_hosted_version }}
+          name: ${{ steps.build.outputs.artifact_name }}
           if-no-files-found: error
-          path: c6-image/
+          path: build-c6/image/
+    outputs:
+      artifact_name: ${{ steps.build.outputs.artifact_name }}
 
   host-tests:
     name: Host tests (${{ matrix.compiler.cc }})

@@ -29,6 +29,11 @@ typedef struct {
   uint32_t pairing_window_s;
   /** Shows the passkey during pairing. NULL means nobody can enter it. */
   peak_ble_passkey_cb_t passkey_cb;
+  /**
+   * Allow updating the C6 co-processor from the image in peak.bin during
+   * start (only when the bike is stopped). false defers a needed update.
+   */
+  bool c6_update_allowed;
 } peak_ble_config_t;
 
 /** Start the ESP-Hosted Bluetooth controller, NimBLE host, and PEAK services.

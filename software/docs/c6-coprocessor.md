@@ -55,9 +55,19 @@ CI runs the same script on every PR (job `Build C6 co-processor (esp32c6)` in
 `.github/workflows/ci.yml`) and uploads the image as the artifact
 `c6-coprocessor-esp_hosted-<version>`.
 
-Output: `build-c6/cp/build/eh_cp_bt_hosted_hci_mcu.bin` plus the bootloader,
-partition table and `ota_data_initial.bin`; `build/flash_args` lists all four
-with their offsets.
+Output: `build-c6/image/`, a flat directory with `c6_app.bin` (the
+application), `bootloader.bin`, `partition-table.bin`, `ota_data_initial.bin`,
+`flash_args` (offsets, for a J5 flash) and `version.txt`. The P4 build embeds
+`c6_app.bin` from there (next section), so **run the script before the first
+`idf.py build`**, and again whenever `esp_hosted` or the overlay changes; the P4
+build stops with a message if the image is missing or for another
+`esp_hosted` version. `PEAK_C6_IMAGE_DIR` points the P4 build at another
+directory (CI uses the artifact).
+
+The image version (`esp_app_desc_t.version`, also in `version.txt`) is the
+`esp_hosted` version plus a hash of Peak's overlay, for example
+`3.1.0+peak.3964021f`. It changes only when the C6's build inputs change, and
+it is what the P4 compares to decide whether the C6 needs updating.
 
 ### What the image is
 
@@ -111,24 +121,63 @@ J5 (`Conn_DEBUG_C6`, JST SH 6-pin) goes to the C6's native USB Serial/JTAG:
 | 5 | USB D− (33 Ω, R710) | GPIO12 |
 | 6 | GND | |
 
-Wire pins 4, 5 and 6 to a USB cable, then from `build-c6/cp`:
+Wire pins 4, 5 and 6 to a USB cable, then from `build-c6/image`:
 
 ```sh
-idf.py -p <C6 port> flash
+python -m esptool --chip esp32c6 -p <C6 port> write-flash @flash_args
 ```
+
+(or `idf.py -p <C6 port> flash` from `build-c6/cp`). A C6 flashed this way is
+updated once more by the P4 on its next boot, because the P4 hasn't recorded
+installing it; that is harmless.
 
 If the port doesn't auto-reset into the bootloader, hold BOOT (pin 3) to GND,
 pulse RESET (pin 2) to GND, release BOOT, then flash. The pin table comes from
 the rev A PCB nets; check the cable's 5 V wiring against how the board is
 powered before connecting pin 1.
 
-### From the P4 over SDIO (not implemented)
+### From the P4 over SDIO (the normal path)
 
-`esp_hosted` 3.1.0 has a host-driven co-processor OTA API
-(`esp_hosted_slave_ota_begin/write/end/activate`, example
-`examples/ota/coprocessor_ota`),
-and the C6 image already has two OTA slots. Peak doesn't use it yet. It is the
-only way to update the C6 in a sealed display, so it's a follow-up (below).
+Decided by Dawid on 2026-12-13 (CycleIQ/peak#26): **`peak.bin` carries the C6
+image**, so one P4 update (USB or BLE OTA) brings both chips along, and the
+partition table doesn't change.
+
+- **Embedding.** `components/peak_ble/CMakeLists.txt` embeds
+  `build-c6/image/c6_app.bin` (about 0.7 MB) with `EMBED_FILES`, after
+  checking that `version.txt` starts with the `esp_hosted` version in
+  `dependencies.lock`. `peak.bin` grows from about 1.17 MB to 1.85 MB, of a
+  5.9 MB slot.
+- **When it runs.** In `peak_ble_start()`, right after ESP-Hosted connects to
+  the C6 and before the Bluetooth controller comes up
+  (`components/peak_ble/peak_ble_c6_update.c`). `main.c` allows it only when
+  the bike is stopped: ESC speed below 1 km/h, or no speed yet, which is the
+  normal case at boot. It never touches the motor or the ESC; BLE is simply
+  late for a few seconds. When it isn't allowed it waits for the next boot.
+- **The decision.** The P4 reads the C6's ESP-Hosted version
+  (`esp_hosted_get_coprocessor_fwversion`) and the image version it last
+  installed (NVS namespace `peak_c6`, key `installed`), and logs both with its
+  own. It updates when the C6's ESP-Hosted version differs from the P4's, or
+  the installed image version differs from the embedded one. If the C6's
+  version can't be read, it doesn't update.
+- **The update.** `esp_hosted_slave_ota_begin`, then 1400-byte
+  `esp_hosted_slave_ota_write` chunks from the embedded image, then
+  `esp_hosted_slave_ota_end` (the C6 checks the image),
+  `esp_hosted_slave_ota_activate`. The P4 records the new version, waits 2 s
+  for the C6 to reboot into it, and restarts itself so both sides come up
+  together.
+- **Failures.** The C6 writes into its inactive OTA slot and keeps running
+  the old image until activation, so a failed transfer, a rejected image or a
+  power cut mid-update leaves the old C6 image running and BLE starts as
+  usual. Each image version gets at most 3 attempts (NVS keys `try_ver`,
+  `tries`; the count is saved before each attempt and cleared once the
+  versions match), so a C6 that keeps refusing can't cause a reboot loop.
+  Rollback is off in the C6 image (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` is
+  not set), so a new image that boots but misbehaves stays until the next P4
+  update or a J5 flash.
+- **Boards still on 2.12.8.** ESP-Hosted lists a 3.x host with a 2.x
+  co-processor as back-compatible, and 2.x has the same OTA calls, so the
+  first boot of a 3.x P4 should move the C6 to 3.x by itself. That is the HW
+  test.
 
 ## What was on the C6 before this page
 
@@ -202,13 +251,8 @@ Limits:
    is reset GPIO54, pulsed on every host boot. On rev A, P4 GPIO54 (pad 98) is
    not connected and the C6's EN goes only to J5, so the P4 never reset the
    C6 and the C6 kept its state across P4 restarts. Fixed in
-   CycleIQ/peak#27, see "Resetting the C6" below.
+   CycleIQ/peak#27, see "Resetting the C6" above.
 2. **The host version wasn't pinned in the manifest** (`'*'`). Fixed in
    CycleIQ/peak#24: pinned to `==3.1.0`.
 3. **The C6 image included Wi-Fi.** Fixed in CycleIQ/peak#24: the 3.x image
    Peak builds is Bluetooth-only (CycleIQ/peak#28).
-
-## Follow-ups
-
-- CycleIQ/peak#26: ship the C6 image with each display release, and update it
-  from the P4 over SDIO when its version differs (bike stopped).
